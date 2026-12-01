@@ -28,6 +28,7 @@ namespace revit_mcp_plugin.UI
         private readonly Button _btnSend;
         private readonly Button _btnCancel;
         private readonly Label _statusLabel;
+        private readonly SplitContainer _splitContainer;
         private readonly ToolSafetyGuard _safetyGuard = new ToolSafetyGuard();
 
         private AiSettings _settings;
@@ -38,8 +39,9 @@ namespace revit_mcp_plugin.UI
         public ChatForm()
         {
             Text = "ITQAN Revit AI & MCP Assistant";
-            Size = new Size(800, 680);
-            MinimumSize = new Size(640, 500);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            Size = new Size(880, 720);
+            MinimumSize = new Size(680, 520);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.FromArgb(245, 247, 250);
             Font = new Font("Segoe UI", 9.5f);
@@ -47,12 +49,15 @@ namespace revit_mcp_plugin.UI
             _settings = AiSettingsStore.Load();
             _activeProvider = CreateProvider(_settings.Provider);
 
-            var topBar = new Panel
+            // Top bar using FlowLayoutPanel so controls never clip at any DPI or window size
+            var topBar = new FlowLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 52,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = true,
                 BackColor = Color.FromArgb(20, 42, 76),
-                Padding = new Padding(10, 10, 10, 8)
+                Padding = new Padding(10, 8, 10, 8)
             };
 
             var lblProvider = new Label
@@ -60,13 +65,13 @@ namespace revit_mcp_plugin.UI
                 Text = "Provider:",
                 ForeColor = Color.White,
                 AutoSize = true,
-                Location = new Point(12, 16)
+                Margin = new Padding(2, 7, 4, 4)
             };
             _providerBox = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(78, 12),
-                Width = 110
+                Width = 115,
+                Margin = new Padding(0, 3, 10, 3)
             };
             foreach (var p in ProviderRegistry.All)
                 _providerBox.Items.Add(p.Name);
@@ -76,21 +81,21 @@ namespace revit_mcp_plugin.UI
                 Text = "Model:",
                 ForeColor = Color.White,
                 AutoSize = true,
-                Location = new Point(198, 16)
+                Margin = new Padding(2, 7, 4, 4)
             };
             _modelBox = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDown,
-                Location = new Point(248, 12),
-                Width = 195
+                Width = 220,
+                Margin = new Padding(0, 3, 8, 3)
             };
 
             _btnValidateModel = new Button
             {
                 Text = "Check",
-                Location = new Point(450, 11),
-                Width = 62,
-                Height = 27,
+                Width = 68,
+                Height = 28,
+                Margin = new Padding(0, 2, 6, 2),
                 BackColor = Color.FromArgb(52, 92, 150),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -100,9 +105,9 @@ namespace revit_mcp_plugin.UI
             _btnKey = new Button
             {
                 Text = "API Key",
-                Location = new Point(518, 11),
-                Width = 76,
-                Height = 27,
+                Width = 78,
+                Height = 28,
+                Margin = new Padding(0, 2, 10, 2),
                 BackColor = Color.FromArgb(46, 125, 91),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -115,19 +120,18 @@ namespace revit_mcp_plugin.UI
                 Checked = _settings.ConfirmModifyingTools,
                 ForeColor = Color.White,
                 AutoSize = true,
-                Location = new Point(602, 15)
+                Margin = new Padding(0, 6, 10, 4)
             };
 
             _btnClear = new Button
             {
                 Text = "Clear",
-                Location = new Point(712, 11),
-                Width = 60,
-                Height = 27,
+                Width = 66,
+                Height = 28,
+                Margin = new Padding(0, 2, 2, 2),
                 BackColor = Color.FromArgb(72, 85, 105),
                 ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
+                FlatStyle = FlatStyle.Flat
             };
             _btnClear.FlatAppearance.BorderSize = 0;
 
@@ -136,6 +140,17 @@ namespace revit_mcp_plugin.UI
                 lblProvider, _providerBox, lblModel, _modelBox,
                 _btnValidateModel, _btnKey, _chkConfirmTools, _btnClear
             });
+
+            // Main SplitContainer: Top = Chat history, Bottom = Resizable prompt area
+            _splitContainer = new SplitContainer
+            {
+                Dock = DockStyle.Fill,
+                Orientation = Orientation.Horizontal,
+                SplitterWidth = 7,
+                BackColor = Color.FromArgb(215, 222, 232),
+                Panel1MinSize = 180,
+                Panel2MinSize = 110
+            };
 
             _chatBox = new RichTextBox
             {
@@ -148,30 +163,44 @@ namespace revit_mcp_plugin.UI
                 DetectUrls = true
             };
 
-            var bottomPanel = new Panel
+            var chatPanel = new Panel
             {
-                Dock = DockStyle.Bottom,
-                Height = 112,
-                Padding = new Padding(12, 8, 12, 8),
+                Dock = DockStyle.Fill,
+                Padding = new Padding(10, 8, 10, 4),
+                BackColor = Color.FromArgb(245, 247, 250)
+            };
+            chatPanel.Controls.Add(_chatBox);
+            _splitContainer.Panel1.Controls.Add(chatPanel);
+
+            // Bottom resizable prompt panel
+            var bottomContainer = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(10, 6, 10, 8),
                 BackColor = Color.FromArgb(236, 240, 245)
             };
 
-            _inputBox = new TextBox
+            _statusLabel = new Label
             {
-                Multiline = true,
-                ScrollBars = ScrollBars.Vertical,
-                Location = new Point(12, 10),
-                Size = new Size(650, 62),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-                Font = new Font("Segoe UI", 10f)
+                Text = "Ready (drag divider above to resize prompt box)",
+                Dock = DockStyle.Bottom,
+                Height = 22,
+                TextAlign = ContentAlignment.MiddleLeft,
+                ForeColor = Color.FromArgb(80, 90, 105)
+            };
+
+            var buttonColumn = new Panel
+            {
+                Dock = DockStyle.Right,
+                Width = 112,
+                Padding = new Padding(8, 0, 0, 4)
             };
 
             _btnSend = new Button
             {
                 Text = "Send",
-                Location = new Point(674, 10),
-                Size = new Size(100, 30),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Dock = DockStyle.Top,
+                Height = 36,
                 BackColor = Color.FromArgb(20, 92, 175),
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
@@ -179,12 +208,13 @@ namespace revit_mcp_plugin.UI
             };
             _btnSend.FlatAppearance.BorderSize = 0;
 
+            var spacer = new Panel { Dock = DockStyle.Top, Height = 6 };
+
             _btnCancel = new Button
             {
                 Text = "Cancel",
-                Location = new Point(674, 44),
-                Size = new Size(100, 28),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Dock = DockStyle.Top,
+                Height = 32,
                 BackColor = Color.FromArgb(180, 58, 58),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -192,28 +222,45 @@ namespace revit_mcp_plugin.UI
             };
             _btnCancel.FlatAppearance.BorderSize = 0;
 
-            _statusLabel = new Label
+            buttonColumn.Controls.Add(_btnCancel);
+            buttonColumn.Controls.Add(spacer);
+            buttonColumn.Controls.Add(_btnSend);
+
+            _inputBox = new TextBox
             {
-                Text = "Ready",
-                Location = new Point(12, 80),
-                Size = new Size(760, 22),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
-                ForeColor = Color.FromArgb(80, 90, 105)
+                Multiline = true,
+                ScrollBars = ScrollBars.Vertical,
+                Dock = DockStyle.Fill,
+                Font = new Font("Segoe UI", 10f),
+                AcceptsReturn = true
             };
 
-            bottomPanel.Controls.AddRange(new Control[] { _inputBox, _btnSend, _btnCancel, _statusLabel });
+            var inputRow = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(0, 0, 0, 4)
+            };
+            inputRow.Controls.Add(_inputBox);
+            inputRow.Controls.Add(buttonColumn);
 
-            var chatContainer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 10, 12, 6) };
-            chatContainer.Controls.Add(_chatBox);
+            bottomContainer.Controls.Add(inputRow);
+            bottomContainer.Controls.Add(_statusLabel);
+            _splitContainer.Panel2.Controls.Add(bottomContainer);
 
-            Controls.Add(chatContainer);
-            Controls.Add(bottomPanel);
+            Controls.Add(_splitContainer);
             Controls.Add(topBar);
+
+            Shown += (s, e) =>
+            {
+                if (_splitContainer.Height > 320)
+                    _splitContainer.SplitterDistance = _splitContainer.Height - 150;
+            };
 
             LoadProvidersIntoUi();
 
             _providerBox.SelectedIndexChanged += (s, e) => OnProviderChanged();
             _modelBox.TextChanged += (s, e) => SaveModelSelection();
+            _modelBox.SelectedIndexChanged += (s, e) => SaveModelSelection();
             _chkConfirmTools.CheckedChanged += (s, e) =>
             {
                 _settings.ConfirmModifyingTools = _chkConfirmTools.Checked;
@@ -296,6 +343,7 @@ namespace revit_mcp_plugin.UI
 
         private async Task ValidateSelectedModelAsync()
         {
+            SaveModelSelection();
             _statusLabel.Text = "Validating model...";
             _btnValidateModel.Enabled = false;
             try
@@ -323,7 +371,7 @@ namespace revit_mcp_plugin.UI
             using (var dlg = new Form())
             {
                 dlg.Text = $"{info.Name} API Key";
-                dlg.Size = new Size(460, 180);
+                dlg.Size = new Size(460, 185);
                 dlg.StartPosition = FormStartPosition.CenterParent;
                 dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
                 dlg.MaximizeBox = false;
@@ -353,8 +401,8 @@ namespace revit_mcp_plugin.UI
                     try { Process.Start(new ProcessStartInfo(info.KeyUrl) { UseShellExecute = true }); } catch { }
                 };
 
-                var ok = new Button { Text = "Save", DialogResult = DialogResult.OK, Location = new Point(268, 104), Width = 78 };
-                var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(352, 104), Width = 78 };
+                var ok = new Button { Text = "Save", DialogResult = DialogResult.OK, Location = new Point(268, 108), Width = 78 };
+                var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(352, 108), Width = 78 };
 
                 dlg.Controls.AddRange(new Control[] { lbl, txt, link, ok, cancel });
                 dlg.AcceptButton = ok;
@@ -408,6 +456,8 @@ namespace revit_mcp_plugin.UI
                 TrialGuard.ShowExpiredDialog();
                 return;
             }
+
+            SaveModelSelection();
 
             string userText = _inputBox.Text.Trim();
             if (string.IsNullOrEmpty(userText)) return;
@@ -567,4 +617,3 @@ namespace revit_mcp_plugin.UI
         }
     }
 }
-

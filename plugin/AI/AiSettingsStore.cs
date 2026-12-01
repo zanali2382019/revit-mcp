@@ -26,8 +26,8 @@ namespace revit_mcp_plugin.AI
             {
                 Name = "Gemini",
                 BaseUrl = "https://generativelanguage.googleapis.com/v1beta",
-                DefaultModel = "gemini-2.5-flash",
-                Models = new[] { "gemini-2.5-flash", "gemini-3.8-flash", "gemini-2.5-pro" },
+                DefaultModel = "gemini-3.8-flash",
+                Models = new[] { "gemini-3.8-flash", "gemini-3.1-pro-preview", "gemini-3-flash-preview", "gemini-2.5-flash" },
                 KeyUrl = "https://aistudio.google.com/apikey",
                 RequiresApiKey = true
             },
