@@ -1,7 +1,8 @@
-﻿using Autodesk.Revit.Attributes;
+using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using System;
+using revit_mcp_plugin.Licensing;
 
 namespace revit_mcp_plugin.Core
 {
@@ -12,20 +13,31 @@ namespace revit_mcp_plugin.Core
         {
             try
             {
-                // 获取socket服务
-                // Obtain socket service.
+                if (TrialGuard.IsExpired(out _))
+                {
+                    TrialGuard.ShowExpiredDialog();
+                    return Result.Cancelled;
+                }
+
                 SocketService service = SocketService.Instance;
 
                 if (service.IsRunning)
                 {
                     service.Stop();
-                    TaskDialog.Show("revitMCP", "Close Server");
+                    TaskDialog.Show("Revit MCP", "Local MCP Server stopped (127.0.0.1:" + service.Port + ").");
                 }
                 else
                 {
                     service.Initialize(commandData.Application);
                     service.Start();
-                    TaskDialog.Show("revitMCP", "Open Server");
+                    if (service.IsRunning)
+                    {
+                        TaskDialog.Show("Revit MCP", "Local MCP Server started on 127.0.0.1:" + service.Port + ".");
+                    }
+                    else
+                    {
+                        TaskDialog.Show("Revit MCP", "Failed to start Local MCP Server:\n" + service.LastError);
+                    }
                 }
 
                 return Result.Succeeded;

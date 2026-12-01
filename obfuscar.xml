@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Obfuscator>
+  <Var name="InPath" value=".\releases\Revit2025\revit_mcp_plugin" />
+  <Var name="OutPath" value=".\releases\Revit2025\obfuscated" />
+  <Var name="KeepPublicApi" value="true" />
+  <Var name="HidePrivateApi" value="true" />
+  <Var name="HideStrings" value="true" />
+  <Var name="RenameProperties" value="true" />
+  <Var name="RenameEvents" value="true" />
+  <Var name="RenameFields" value="true" />
+  <Var name="UseUnicodeNames" value="false" />
+  <Var name="OptimizeMethods" value="true" />
+  <Var name="SuppressIldasm" value="true" />
+
+  <!-- Do not obfuscate Revit API or third-party dependencies -->
+  <Module file="$(InPath)\RevitMCPPlugin.dll">
+    <!-- Preserve IExternalApplication & IExternalCommand entry points referenced by .addin -->
+    <SkipType name="revit_mcp_plugin.Core.Application" skipMethods="false" skipFields="true" skipProperties="true" skipStringHiding="false" />
+    <SkipType name="revit_mcp_plugin.Core.MCPServiceConnection" skipMethods="false" skipFields="true" skipProperties="true" skipStringHiding="false" />
+    <SkipType name="revit_mcp_plugin.Core.Settings" skipMethods="false" skipFields="true" skipProperties="true" skipStringHiding="false" />
+    <SkipType name="revit_mcp_plugin.Core.AIChatCommand" skipMethods="false" skipFields="true" skipProperties="true" skipStringHiding="false" />
+    <SkipType name="revit_mcp_plugin.Core.StatusCommand" skipMethods="false" skipFields="true" skipProperties="true" skipStringHiding="false" />
+    <!-- Preserve JSON-serialized Configuration & AI settings DTOs -->
+    <SkipNamespace name="revit_mcp_plugin.Configuration" />
+    <SkipType name="revit_mcp_plugin.AI.AiSettings" skipMethods="true" skipProperties="true" skipFields="true" />
+    <SkipType name="revit_mcp_plugin.AI.AiConversationEntry" skipMethods="true" skipProperties="true" skipFields="true" />
+    <SkipType name="revit_mcp_plugin.Tools.RevitToolDefinition" skipMethods="true" skipProperties="true" skipFields="true" />
+    <SkipType name="revit_mcp_plugin.Tools.RevitToolParameter" skipMethods="true" skipProperties="true" skipFields="true" />
+  </Module>
+
+  <Module file="$(InPath)\Commands\RevitMCPCommandSet\2025\RevitMCPCommandSet.dll">
+    <!-- Preserve reflection-loaded IRevitCommand classes and Newtonsoft.Json DTOs -->
+    <SkipNamespace name="RevitMCPCommandSet.Commands" />
+    <SkipNamespace name="RevitMCPCommandSet.Models" />
+  </Module>
+</Obfuscator>
+

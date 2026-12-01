@@ -371,3 +371,17 @@ FodyWeavers.xsd
 # =============================================================================
 .claude/
 .DS_Store
+
+# =============================================================================
+# Build & Compiler Artifacts (ITQAN Revit AI & MCP)
+# =============================================================================
+*.exe
+*.dll
+*.g.cs
+scripts/RoslynCompiler/*.dll
+scripts/RoslynCompiler/*.exe
+scripts/RoslynCompiler/*.pdb
+scripts/RoslynCompiler/*.rsp
+scripts/RoslynCompiler/*.g.cs
+tests/unit/bin/
+installer/obj_res/
