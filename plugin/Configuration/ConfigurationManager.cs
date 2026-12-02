@@ -1,7 +1,9 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Interfaces;
 using revit_mcp_plugin.Utils;
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace revit_mcp_plugin.Configuration
@@ -16,60 +18,98 @@ namespace revit_mcp_plugin.Configuration
         public ConfigurationManager(ILogger logger)
         {
             _logger = logger;
-
-            // 配置文件路径
-            // Configuration file path.
-            _configPath = PathManager.GetCommandRegistryFilePath();
+            _configPath = Path.Combine(StructuredLogger.GetAppDataRoot(), "commandRegistry.json");
         }
 
-        /// <summary>
-        /// <para>加载配置</para>
-        /// <para>Load configuration from a JSON file.</para>
-        /// </summary>
         public void LoadConfiguration()
         {
+            Config = null;
             try
             {
                 if (File.Exists(_configPath))
                 {
                     string json = File.ReadAllText(_configPath);
                     Config = JsonConvert.DeserializeObject<FrameworkConfig>(json);
-                    _logger.Info("已加载配置文件: {0}\nConfiguration file loaded: {0}", _configPath);
                 }
                 else
                 {
-                    _logger.Error("未找到配置文件\nNo configuration file found.");
+                    string legacyPath = PathManager.GetCommandRegistryFilePath(createIfNotExists: false);
+                    if (File.Exists(legacyPath))
+                    {
+                        string json = File.ReadAllText(legacyPath);
+                        Config = JsonConvert.DeserializeObject<FrameworkConfig>(json);
+                    }
                 }
             }
             catch (Exception ex)
             {
-                _logger.Error("加载配置文件失败: {0}\nFailed to load configuration file: {0}", ex.Message);
+                _logger.Error("Failed to load configuration file: {0}", ex.Message);
             }
 
-            // 记录加载时间
-            // Register load time.
-            _lastConfigLoadTime = DateTime.Now;
+            if (Config == null)
+                Config = new FrameworkConfig();
+
+            if (Config.Commands == null || Config.Commands.Count == 0)
+            {
+                DiscoverDefaultCommandSets(PathManager.GetCommandsDirectoryPath());
+            }
         }
 
-        ///// <summary>
-        ///// <para>重新加载配置</para>
-        ///  <para>Reload configuration.</para>
-        ///// </summary>
-        //public void RefreshConfiguration()
-        //{
-        //    LoadConfiguration();
-        //    _logger.Info("配置已重新加载\nConfiguration has been reloaded.");
-        //}
+        public void DiscoverDefaultCommandSets(string commandsRootDir)
+        {
+            Config ??= new FrameworkConfig();
+            Config.Commands ??= new List<CommandConfig>();
 
-        //public bool HasConfigChanged()
-        //{
-        //    if (!File.Exists(_configPath))
-        //        return false;
+            if (string.IsNullOrEmpty(commandsRootDir) || !Directory.Exists(commandsRootDir))
+            {
+                _logger.Warning("Commands directory not found: {0}", commandsRootDir ?? "");
+                return;
+            }
 
-        //    DateTime lastWrite = File.GetLastWriteTime(_configPath);
-        //    return lastWrite > _lastConfigLoadTime;
-        //}
+            foreach (string setDir in Directory.GetDirectories(commandsRootDir))
+            {
+                string dirName = Path.GetFileName(setDir);
+                if (string.IsNullOrEmpty(dirName) || dirName.StartsWith("."))
+                    continue;
 
-        private DateTime _lastConfigLoadTime;
+                string commandJsonPath = Path.Combine(setDir, "command.json");
+                if (!File.Exists(commandJsonPath))
+                    continue;
+
+                try
+                {
+                    JObject root = JObject.Parse(File.ReadAllText(commandJsonPath));
+                    var commandsArr = root["commands"] as JArray;
+                    if (commandsArr == null) continue;
+
+                    foreach (var item in commandsArr)
+                    {
+                        string cmdName = item["commandName"]?.ToString();
+                        string asmName = item["assemblyPath"]?.ToString();
+                        string desc = item["description"]?.ToString() ?? "";
+                        if (string.IsNullOrWhiteSpace(cmdName) || string.IsNullOrWhiteSpace(asmName))
+                            continue;
+
+                        string relPath = Path.IsPathRooted(asmName)
+                            ? asmName
+                            : Path.Combine(dirName, "{VERSION}", asmName);
+
+                        Config.Commands.Add(new CommandConfig
+                        {
+                            CommandName = cmdName,
+                            AssemblyPath = relPath,
+                            Enabled = true,
+                            Description = desc
+                        });
+                    }
+
+                    _logger.Info("Auto-discovered {0} commands from {1}", Config.Commands.Count, commandJsonPath);
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error("Failed to parse command.json at {0}: {1}", commandJsonPath, ex.Message);
+                }
+            }
+        }
     }
 }

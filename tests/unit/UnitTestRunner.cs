@@ -70,6 +70,9 @@ namespace RevitMCP.UnitTests
             // AI Provider cancellation, missing key, and rollback tests
             Run("AiProviders_MissingKeyCancellationAndHistoryRollback", TestAiProviderGuards);
 
+            // CommandSet auto-discovery test
+            Run("ConfigurationManager_AutoDiscovers23CommandsFromCommandJson", TestCommandSetAutoDiscovery);
+
             Console.WriteLine();
             Console.WriteLine($"Unit Test Summary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -347,6 +350,17 @@ namespace RevitMCP.UnitTests
                 }
                 Assert(cancelled, "GeminiProvider must honor CancellationToken.");
             }
+        }
+
+        private static void TestCommandSetAutoDiscovery()
+        {
+            var cm = new revit_mcp_plugin.Configuration.ConfigurationManager(new Logger());
+            string commandsRoot = @"C:\MCP\revit-mcp\releases\Revit2025\revit_mcp_plugin\Commands";
+            cm.DiscoverDefaultCommandSets(commandsRoot);
+            Assert(cm.Config != null && cm.Config.Commands.Count == 23, $"Expected 23 auto-discovered commands, got {cm.Config?.Commands?.Count}");
+            string firstPath = cm.Config.Commands[0].AssemblyPath.Replace("{VERSION}", "2025");
+            string fullDll = Path.Combine(commandsRoot, firstPath);
+            Assert(File.Exists(fullDll), "Resolved CommandSet DLL does not exist: " + fullDll);
         }
     }
 }
